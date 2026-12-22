@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Arbre généalogique de Jacques Blot</title>
+<meta name="claude:search" content="Visionneuse d'un arbre généalogique familial peint et écrit à la main : on glisse, on zoome jusqu'au trait de plume, on cherche une personne par son nom, on fait tourner une vue en relief façon théâtre de papier. Fond sombre, l'œuvre en grand.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="Arbre généalogique familial peint et écrit à la main, à parcourir en zoom profond.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -66,7 +67,10 @@ pan.forEach(([b,p])=>$(b).onclick=()=>{const o=$(p).hidden;ferme();if(o){$(p).hi
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.carte,#bcher,#bdl'))ferme()},true);
 addEventListener('keydown',e=>{if(e.key==='Escape')ferme()});
 /* telechargements */
-$('dl').append(...FICHIERS.map(([n,t,f])=>{const a=document.createElement('a'),s=document.createElement('small');a.textContent=n;s.textContent=t;a.append(s);a.href=f;a.download=f.split('/').pop();a.onclick=()=>setTimeout(ferme,200);return a}));
+$('dl').append(...FICHIERS.map(([n,t,f])=>{const a=document.createElement('a'),s=document.createElement('small');a.textContent=n;s.textContent=t;a.append(s);a.href=f;a.download=f.split('/').pop();a.onclick=async e=>{if(!window.claude?.use)return setTimeout(ferme,200);e.preventDefault();if(a.dataset.va)return;a.dataset.va=1;
+  try{s.textContent='Préparation…';const k=await claude.use('downloads');if(!k)throw 0;const r=await fetch(f);if(!r.ok)throw 0;await k.save({filename:a.download,data:await r.blob()});s.textContent=t;ferme()}
+  catch(x){console.warn(x);s.textContent='Téléchargement non effectué. Réessayer ?'}delete a.dataset.va};return a}));
+if(window.claude?.use)claude.use('downloads').then(k=>{if(!k)$('bdl').hidden=true}).catch(()=>{$('bdl').hidden=true});
 /* recherche */
 const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=$('q'),res=$('res');
 const L=P.map(p=>({p,k:plat(p[0]+' '+p[1])})).sort((a,b)=>a.k.localeCompare(b.k));
@@ -86,7 +90,7 @@ precision highp float;in vec2 u;in float z;uniform sampler2D c,h;uniform vec2 lu
 void main(){float r=texture(h,u).r;float w=max(fwidth(r),.004);float al=z<=0.?1.:smoothstep(z-w,z+w*.2,r);if(al<.05)discard;
 float s=0.;for(int i=1;i<=6;i++){float t=float(i)/6.;s+=clamp((textureLod(h,u+lu*t,1.+t*2.).r-z-t*.16)*3.,0.,1.);}
 vec3 k=texture(c,u).rgb;float cote=smoothstep(.012,.05,r-z-1./n);k*=mix(1.,.62,cote);k*=1.-.5*s/6.;o=vec4(k,al);}`;
-const charge=s=>new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=ko;i.src=s});
+const charge=async s=>{const r=await fetch(s);if(!r.ok)throw Error(s);return createImageBitmap(await r.blob())};
 async function init3(){const g=d.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:false});if(!g)throw 0;
   const [ic,ih]=await Promise.all([charge('3d.jpg?'+VER),charge('relief.png?'+VER)]),p=g.createProgram();
   for(const [t,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(o));g.attachShader(p,o)}
