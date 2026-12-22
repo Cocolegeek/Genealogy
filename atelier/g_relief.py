@@ -2,7 +2,7 @@
 import cv2,numpy as np
 from b_lumiere import R,U
 im=cv2.imread('final.png');H,W=im.shape[:2];w=2048;s=w/W;h=round(H*s)
-cv2.imwrite('site/3d.jpg',cv2.resize(im,(4096,round(H*4096/W)),interpolation=cv2.INTER_AREA),[1,91])
+cv2.imwrite('site/3d-hd.jpg',cv2.resize(im,(8192,round(H*8192/W)),interpolation=cv2.INTER_AREA),[1,90]);cv2.imwrite('site/3d.jpg',cv2.resize(im,(4096,round(H*4096/W)),interpolation=cv2.INTER_AREA),[1,91])
 m=cv2.resize(im,(w,h),interpolation=cv2.INTER_AREA);lab=cv2.cvtColor(m,cv2.COLOR_BGR2LAB).astype(int);L=lab[...,0];ch=np.hypot(lab[...,1]-128,lab[...,2]-128)
 X=lambda v:int(round((v*U-30)*s));Y=lambda v:int(round(v*U*s))
 fx0,fx1,fy0,fy1=round((230-30)*s),round((230+10015-30)*s),round(440*s),round((440+5990)*s);t=round(200*s)
@@ -37,9 +37,14 @@ n,lb,stt,_=cv2.connectedComponentsWithStats(obj);k=stt[:,4]>=90;k[0]=False;obj=k
 n,lb,stt,_=cv2.connectedComponentsWithStats(1-obj)
 for i in range(1,n):
     if stt[i,4]<220:obj[lb==i]=1
-for a,b,c,d in((500,812,580,862),(1483,802,1568,852),(492,900,565,930),(1446,900,1520,934)):obj[b:d,a:c]=0   # textes a plat
+plat=np.zeros((h,w),np.uint8)
+for a,b,c,d in((456,790,622,904),(1436,790,1592,896)):   # ecussons 'Branche ...' : un seul plateau, texte compris
+    z=cv2.copyMakeBorder((((ch[b:d,a:c]>13)&(hue[b:d,a:c]<9))|((lab[b:d,a:c,1]-128)>7)|(L[b:d,a:c]<150)).astype(np.uint8),30,30,30,30,cv2.BORDER_CONSTANT);z=cv2.morphologyEx(cv2.morphologyEx(z,cv2.MORPH_OPEN,np.ones((2,2),np.uint8)),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(41,41)))
+    k_,lb_,st_,_=cv2.connectedComponentsWithStats(z);z=(lb_==1+np.argmax(st_[1:,4])).astype(np.uint8);z=cv2.fillConvexPoly(np.zeros_like(z),cv2.convexHull(cv2.findNonZero(z)),1);plat[b:d,a:c]|=cv2.morphologyEx(z,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(9,9)))[30:-30,30:-30]
+for a,b,c,d in((496,902,570,934),(1444,902,1522,934)):obj[b:d,a:c]=0   # 'le Pere', 'la Mere' : a plat
+obj[plat>0]=0
 Z=np.zeros((h,w),np.float32)
 fr=np.zeros((h,w),np.uint8);fr[fy0:fy1,fx0:fx1]=1;fr[ins>0]=0;d=cv2.distanceTransform(fr,cv2.DIST_L2,5)/(t/2);prof=np.clip(.28+.42*np.sqrt(np.clip(1-(1-np.clip(d,0,1))**2,0,1)),0,1);Z=np.where(fr>0,prof,Z)
 dd=cv2.distanceTransform(obj,cv2.DIST_L2,5);Z=np.where(obj>0,.2+.26*np.clip(dd/16,0,1)**.6,Z)
-Z=np.where(cards>0,.8,Z);bas=[X(944),Y(1203),X(1133),Y(1268)];Z[bas[1]:bas[3],bas[0]:bas[2]]=.8
+pd=cv2.distanceTransform(plat,cv2.DIST_L2,5);Z=np.where(plat>0,.3+.22*np.clip(pd/5,0,1),Z);cd=cv2.distanceTransform(cards,cv2.DIST_L2,5);Z=np.where(cards>0,.72+.08*np.clip(cd/2.5,0,1),Z);bas=[X(944),Y(1203),X(1133),Y(1268)];Z[bas[1]:bas[3],bas[0]:bas[2]]=.8
 Z=cv2.GaussianBlur(Z.astype(np.float32),(0,0),.7);cv2.imwrite('site/relief.png',(Z*255).astype(np.uint8));print('cartouches non detoures',bad,'/',len(T));cv2.imwrite('rel.jpg',(Z*255).astype(np.uint8))

@@ -11,7 +11,7 @@ def masque(d,s):   # cartouches, bords adoucis
         x0,y0,x1,y1=[int(round(z*U)) for z in(r[0]+3,r[1]+2,r[2]+6,r[3]-1)];M[max(0,y0-d):max(0,y1+d),max(0,x0-d):max(0,x1+d)]=255
     return cv2.GaussianBlur(M,(0,0),s)
 num=np.zeros((hs,ws,3),np.float32);den=np.zeros((hs,ws),np.float32)
-best=np.full((H,W),1e-4,np.float32);cb=np.zeros((H,W,2),np.float32);cw=np.zeros((H,W),np.float32);lab=np.zeros((H,W),np.uint8)
+best=np.full((H,W),1e-4,np.float32);best2=np.full((hs,ws),1e-4,np.float32);cb=np.zeros((H,W,2),np.float32);cw=np.zeros((H,W),np.float32);lab=np.zeros((H,W),np.uint8)
 BOOST=json.load(open('boost.json'));N0=np.load('t/n00.npy',mmap_mode='r');MC=masque(-6,5)
 for k,o in enumerate(info):
     N=np.load(f't/n{k:02d}.npy',mmap_mode='r');E=np.load(f't/s{k:02d}_e.npy',mmap_mode='r');by,bx=o['box'];p=PAD if k else 0
@@ -31,9 +31,10 @@ for k,o in enumerate(info):
             z=n[y:y+600];mm=~ok[y:y+600];z[mm]=N0[Y0+y:Y0+y+z.shape[0],X0:X1][mm].astype(np.float32)/50000
         a=cv2.resize(n,sz,interpolation=cv2.INTER_AREA)
     lw=G(a,(0,0),6);eq=cv2.resize(e,sz,interpolation=cv2.INTER_AREA).astype(np.float32);t=ss((eq-6)/245)
-    wl=(np.full_like(t,.35) if k==0 else t)*np.exp(-7*vq);num[sq]+=lw*wl[...,None];den[sq]+=wl
+    wl=(np.full_like(t,.35) if k==0 else t*(.2 if o.get('soir') else 1.))*np.exp(-7*vq);num[sq]+=lw*wl[...,None];den[sq]+=wl
     n-=up(lw,(h,w));y=n@C;d2=np.dstack([n[...,0]-y,n[...,2]-y]);del n;gc.collect()
-    ql=min(o['mag'],5.)/5;Q=ql*np.exp(-6*vq)
+    ql=min(o['mag'],5.)/5;net=np.load(f't/q{k:02d}.npy');gy,gx=np.meshgrid((np.arange(h//q)*q+q/2+Y0)/100-.5,(np.arange(w//q)*q+q/2+X0)/100-.5,indexing='ij');net=cv2.remap(net,gx.astype(np.float32),gy.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    Q=ql**.5*net**2.5*np.exp(-6*vq);lum=.6 if o.get('soir') else 1.   # la couleur vient d'abord des photos de jour
     for r in BOOST:
         if r['f']==o['f']:
             x0,y0,ww,hh=[int(z*5/3) for z in r['r']];mm=np.zeros((h,w),np.uint8);mm[max(0,y0-Y0):max(0,y0+hh-Y0),max(0,x0-X0):max(0,x0+ww-X0)]=1
@@ -43,7 +44,7 @@ for k,o in enumerate(info):
         rr,bb,yy=G(d2[...,1],(0,0),3),G(d2[...,0],(0,0),3),G(y,(0,0),3)
         g=(1+.6*st(rr,.015,.05)+.85*st(bb,.01,.035))*(1-.8*st(-yy,.2,.35));g=np.minimum(g,np.maximum(.4,.10/np.maximum(np.maximum(rr,bb),.02)))-1;del rr,bb,yy
         g*=(MC[sl]/255.).astype(np.float32);g*=up(1-st(lw[...,0]-lw[...,2],.02,.06),(h,w));d2*=(1+g)[...,None];del g
-    ef=e.astype(np.float32);wc=((np.exp(-14*up(vq,(h,w)))*np.clip((ef-6)/60,0,1)*(ql**2*.15 if large else ql**2)+(.05 if k==0 else 0))**3).astype(np.float32)
+    ef=e.astype(np.float32);wc=((np.exp(-14*up(vq,(h,w)))*np.clip((ef-6)/60,0,1)*(ql**2*.15 if large else ql**2*lum)+(.05 if k==0 else 0))**3).astype(np.float32)
     al=wc/(wc+cw[sl]+1e-12)
     if k:al*=ss((ef-6)/120)
     cb[sl]*=(1-al)[...,None];cb[sl]+=d2*al[...,None];cw[sl]+=wc;del d2,wc,al;gc.collect()
@@ -51,9 +52,11 @@ for k,o in enumerate(info):
     if k==0:hy=y;hm=ym;continue
     wt=np.where(ok,np.clip((ef-4)/34,.05,1)*up(Q.astype(np.float32),(h,w)),0).astype(np.float32)
     if large:wt*=np.where(e>40,1,.01)
+    # nuances larges : priorite aux photos de jour (l'ombre du telephone marque celles du soir)
+    w2=cv2.resize(wt,sz,interpolation=cv2.INTER_AREA)*(.3 if o.get('soir') or o['mag']<2.6 else 1.);b2=best2[sq];win2=w2>b2;b2[win2]=w2[win2]
     bs=best[sl];win=wt>bs;win=(cv2.medianBlur(win.astype(np.uint8),5)>0)&ok;bs[win]=wt[win];lab[sl][win]=k;del wt
     al=G(win.astype(np.float32),(0,0),7)*ss((ef-6)/70);hy[sl]=hy[sl]*(1-al)+y*al
-    al=cv2.resize(G(cv2.resize(win.astype(np.float32),sz,interpolation=cv2.INTER_AREA),(0,0),3.5),(w,h))*ss((ef-6)/110);hm[sl]=hm[sl]*(1-al)+ym*al
+    al=cv2.resize(G(win2.astype(np.float32),(0,0),3.5),(w,h))*ss((ef-6)/110);hm[sl]=hm[sl]*(1-al)+ym*al
     del al,win,y,ym,ef,e;gc.collect();print(k,flush=True)
 hy+=hm;del hm;num/=den[...,None]+1e-9;cv2.imwrite('t/lab.png',lab);del best,den,cw,MC;gc.collect()
 L=cv2.resize(num,(W,H),interpolation=cv2.INTER_CUBIC)

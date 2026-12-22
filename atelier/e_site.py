@@ -37,6 +37,9 @@ g2="""BLOT|Joseph Constant Albert|4/4/1865|31/8/1935;WIETZEL|Florentine|4/2/1866
 for r,a,b in zip(g2.split(';'),[(255,379),(716,836),(1223,1347),(1700,1822)],[(212,437),(672,896),(1178,1402),(1640,1866)]):add(*r.split('|'),a,(795,935),b,(940,1004))
 add('BLOT','André Eugène','24/2/1899','18/8/1988',(492,615),(935,1090),(443,668),(1092,1160));add('DUPERRON','Lucienne Angèle Julie','29/12/1903','26/12/1969',(1456,1578),(938,1090),(1406,1636),(1094,1162))
 add('BLOT','Jacques Jules Albert','28/4/1927','',(952,1120),(994,1195),(940,1136),(1200,1272))
+# place de chacun dans l'arbre : generation, rang (pere = 2r, mere = 2r+1)
+GR=[(5,i) for i,r in enumerate(g5.split(';')) if r.split('|')[0]]+[(4,i) for i,r in enumerate(g4.split(';')) if r.split('|')[0]]+[(3,i) for i in range(8)]+[(2,i) for i in range(4)]+[(1,0),(1,1),(0,0)]
+assert len(GR)==len(P);[p_.extend(g_) for p_,g_ in zip(P,GR)];P[-1].append('Marié le 19/3/1949 à Douala, Jacqueline CALLET')
 # telechargements
 import io,hashlib,img2pdf
 from PIL import ImageCms
@@ -51,7 +54,7 @@ if '--sans-png' not in sys.argv:
 open(F+'_impression.pdf','wb').write(img2pdf.convert(F+'_HD.jpg',layout_fun=img2pdf.get_layout_fun((img2pdf.mm_to_pt(594),img2pdf.mm_to_pt(420)),fit=img2pdf.FitMode.into),title='Arbre généalogique de Jacques Blot'))
 mo=lambda f:f"{os.path.getsize(f)/1e6:.0f} Mo";ver=hashlib.md5(open('final.png','rb').read()).hexdigest()[:8]
 f=lambda n,t,x:[n,t+', '+mo(F+x),'fichiers/Arbre_genealogique_BLOT'+x]
-FI=[f('Qualité maximale',f'PNG sans perte, {W} × {H}','_original.png'),f('Ultra 4K',f'PNG sans perte, {k4.width} × {k4.height}','_Ultra_4K.png'),f('Haute définition',f'JPG, {W} × {H}','_HD.jpg'),f('À imprimer','PDF, format A2','_impression.pdf')]
-h=open('page.html',encoding='utf8').read().replace('/*DATA*/',f'const VER="{ver}",W={W},H={H},T={T},LV={json.dumps(lv)},FICHIERS={json.dumps(FI,ensure_ascii=False)},P={json.dumps(P,ensure_ascii=False)};')
+FI=[[a_,mo(F+x_),'fichiers/Arbre_genealogique_BLOT'+x_] for a_,x_ in(('PNG 10K','_original.png'),('PNG 4K','_Ultra_4K.png'),('JPG 10K','_HD.jpg'),('PDF A2','_impression.pdf'))]
+h=open('page.html',encoding='utf8').read().replace('<!--ARBRE-->',open('ref/arbre.svg.txt').read()).replace('/*DATA*/',f'const VER="{ver}",W={W},H={H},T={T},LV={json.dumps(lv)},FICHIERS={json.dumps(FI,ensure_ascii=False)},P={json.dumps(P,ensure_ascii=False)};')
 open('site/index.html','w',encoding='utf8').write(h);open('site/.nojekyll','w').close()
 print(n,'tuiles',round(sum(os.path.getsize(f'{D}/{f}') for f in os.listdir(D))/1e6,1),'Mo',len(P),'personnes',lv,FI)

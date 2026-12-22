@@ -32,18 +32,35 @@ def hom(M,X,Y):
     M=(M/M[2,2]).astype(np.float32);w=M[2,0]*X+M[2,1]*Y+M[2,2]
     return (M[0,0]*X+M[0,1]*Y+M[0,2])/w,(M[1,0]*X+M[1,1]*Y+M[1,2])/w
 if __name__=='__main__':
-    files=sorted(glob.glob(O+'*.jpg'));ov=cv2.imread(OLD+'ov.png');po,do=feats(ov,2) if False else (None,None)
-    # la reference = la photo qui montre le plus de surface
-    ks,ds=sift.detectAndCompute(g8(cv2.resize(ov,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)),None);po=np.float32([p.pt for p in ks])/2
-    info=[]
-    for f in files:
-        i=rd(f);p,d=feats(i,.6);m=[a for a,b in cv2.BFMatcher().knnMatch(d,ds,k=2) if a.distance<.75*b.distance]
-        P=np.float32([p[a.queryIdx] for a in m]);Q=np.float32([po[a.trainIdx] for a in m])
-        M,ok=cv2.findHomography(P,Q,cv2.USAC_MAGSAC,3,maxIters=20000);n=int(ok.sum());h,w=i.shape[:2]
-        c=cv2.perspectiveTransform(np.float32([[[0,0],[w,0],[w,h],[0,h]]]),M)[0];mag=float((w*h/cv2.contourArea(c))**.5)
-        info.append(dict(f=os.path.basename(f),n=n,mag=mag,M=M.tolist()));print(info[-1]['f'],n,'def.',round(mag,2),flush=True)
-    info=[i for i in info if i['n']>60];info.sort(key=lambda i:i['mag'])
+    files=[];vu=set()
+    for x in sorted(glob.glob(O+'*.jpg')):   # ignore les photos deposees deux fois
+        h_=hash(rd(x)[::16,::16].tobytes())
+        if h_ in vu:print(os.path.basename(x),'doublon ignore')
+        else:vu.add(h_);files.append(x)
     OX,OY=coords()
+    # reperes sur l'image nette de la version precedente (ref/repere.jpg)
+    rp=cv2.imread('ref/repere.jpg');sf=cv2.SIFT_create(45000,contrastThreshold=.02);ks,ds=sf.detectAndCompute(g8(rp),None);pc=np.float32([p.pt for p in ks])+np.float32([15,0])   # px demi-toile
+    smp=lambda Z,p:np.concatenate([cv2.remap(Z,q[None,:,0],q[None,:,1],cv2.INTER_LINEAR)[0] for q in np.array_split(p,1+len(p)//20000)])
+    po=np.c_[smp(OX,pc),smp(OY,pc)]
+    fl=cv2.FlannBasedMatcher(dict(algorithm=1,trees=5),dict(checks=96));info=[];COR={}
+    for f in files:
+        i=rd(f);h,w=i.shape[:2];best=None
+        for sc in (.3,.5):
+            p,d=feats(i,sc);m=[a for a,b in fl.knnMatch(d,ds,k=2) if a.distance<.75*b.distance]
+            if len(m)<20:continue
+            P=np.float32([p[a.queryIdx] for a in m]);ti=np.array([a.trainIdx for a in m]);Q=po[ti]
+            M,ok=cv2.findHomography(P,Q,cv2.USAC_MAGSAC,4,maxIters=20000)
+            if M is not None and (best is None or ok.sum()>best[0]):best=(int(ok.sum()),M,P,ti)
+        if best is None or best[0]<40:print(os.path.basename(f),'NON RECALEE',best and best[0]);continue
+        n,M,P,ti=best;c=cv2.perspectiveTransform(np.float32([[[0,0],[w,0],[w,h],[0,h]]]),M)[0];mag=float((w*h/cv2.contourArea(c))**.5)
+        # courbure du papier : ecart lisse (degre 3) entre la photo et le plan parfait
+        pr=cv2.perspectiveTransform(po[ti][None],np.linalg.inv(M))[0];r=P-pr;X_=pc[ti];mu,sd=X_.mean(0),X_.std(0)+1e-6;keep=np.hypot(*r.T)<60*mag/5
+        B=lambda x:(lambda u,v:np.stack([np.ones_like(u),u,v,u*u,u*v,v*v,u**3,u*u*v,u*v*v,v**3],-1))((x[...,0]-mu[0])/sd[0],(x[...,1]-mu[1])/sd[1])
+        A_=B(X_)
+        for _ in range(8):
+            co=np.linalg.lstsq(A_[keep].T@A_[keep]+np.eye(10)*keep.sum()*2e-3,A_[keep].T@r[keep],rcond=None)[0];er=np.hypot(*(r-A_@co).T);keep=er<max(4.,2.5*np.median(er[keep]))
+        COR[os.path.basename(f)]=(mu,sd,co);info.append(dict(f=os.path.basename(f),n=n,mag=mag,M=M.tolist()));print(info[-1]['f'],'reperes',n,int(keep.sum()),'def.',round(mag,2),'ecart plan',np.hypot(*r[keep].T).mean().round(1),'-> courbe',er[keep].mean().round(1),flush=True)
+    info.sort(key=lambda i:i['mag'])
     def full(img,mx,my,interp,bm):
         # remap pleine definition par bandes a partir de cartes en demi-definition
         h2,w2=mx.shape;out=np.zeros((h2*2,w2*2,3),np.uint8);st=300
@@ -59,7 +76,9 @@ if __name__=='__main__':
     ref=cv2.resize(base,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA);del base,b0
     for k,o in enumerate(info[1:],1):
         s=rd(O+o['f']);h,w=s.shape[:2];mx,my=hom(np.linalg.inv(np.array(o['M'])),OX,OY)
-        ok=(mx>6)&(mx<w-7)&(my>6)&(my<h-7);yy=np.where(ok.any(1))[0];xx=np.where(ok.any(0))[0];sl=np.s_[yy[0]:yy[-1]+1,xx[0]:xx[-1]+1]
+        mu,sd,co=COR[o['f']];gx,gy=np.meshgrid((np.arange(mx.shape[1],dtype=np.float32)-mu[0])/sd[0],(np.arange(mx.shape[0],dtype=np.float32)-mu[1])/sd[1])
+        zone=(mx>-300)&(mx<w+300)&(my>-300)&(my<h+300);u_,v_=np.clip(gx[zone],-3,3),np.clip(gy[zone],-3,3);T_=np.stack([np.ones_like(u_),u_,v_,u_*u_,u_*v_,v_*v_,u_**3,u_*u_*v_,u_*v_*v_,v_**3],-1)@co.astype(np.float32);mx[zone]+=T_[:,0];my[zone]+=T_[:,1];del gx,gy,T_,u_,v_
+        ok=zone&(mx>6)&(mx<w-7)&(my>6)&(my<h-7);yy=np.where(ok.any(1))[0];xx=np.where(ok.any(0))[0];sl=np.s_[yy[0]:yy[-1]+1,xx[0]:xx[-1]+1]
         mx,my,ok=mx[sl].copy(),my[sl].copy(),ok[sl].copy();b=ref[sl];sb=cv2.GaussianBlur(s,(0,0),max(.3,o['mag']/S*.8))
         for it,(sm,lim) in enumerate(((46,14),(30,8),(18,5))):
             a=cv2.remap(sb,mx,my,cv2.INTER_LINEAR);a[~ok]=b[~ok]
@@ -72,7 +91,7 @@ if __name__=='__main__':
             print(k,o['f'],round(o['mag'],2),'passe',it,'decalage',r.mean().round(2),np.percentile(r,99).round(2),flush=True)
         ok=(mx>6)&(mx<w-7)&(my>6)&(my<h-7)
         e=np.where(ok,np.clip(np.minimum(np.minimum(mx,w-1-mx),np.minimum(my,h-1-my))*S/o['mag'],0,255),0).astype(np.uint8)
-        src=s if o['mag']<S*1.15 else cv2.GaussianBlur(s,(0,0),.35*o['mag']/S)
+        src=s if o['mag']<S*1.15 else cv2.GaussianBlur(s,(0,0),max(.35,.52*((o['mag']/S)**2-1)**.5))
         a=full(src,mx,my,cv2.INTER_LANCZOS4,cv2.BORDER_REFLECT)
         np.save(f't/s{k:02d}_a.npy',a);np.save(f't/s{k:02d}_e.npy',cv2.resize(e,(a.shape[1],a.shape[0]),interpolation=cv2.INTER_NEAREST));o['box']=[int(yy[0])*2,int(xx[0])*2]
         a=cv2.resize(a,None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA)

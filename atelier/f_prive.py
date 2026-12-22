@@ -11,7 +11,7 @@ for l,(w,hh) in enumerate(lv):
         for x in range(0,w,T):j.crop((x,y,min(w,x+T),min(hh,y+T))).save(f'{D}/t/{l}-{x//T}-{y//T}.jpg',quality=95,subsampling=0)
 import zlib,struct,base64
 b6=lambda b:base64.b64encode(b).decode();F='fichiers/Arbre_genealogique_BLOT';os.makedirs(D+'/fichiers')
-f=json.loads(re.search(r'FICHIERS=(\[\[.*?\]\])',h)[1])
+f=[x[:3] for x in json.loads(re.search(r'FICHIERS=(\[\[.*?\]\]),P=',h)[1])]
 # PNG sans perte : 4 bandes qui sont chacune un vrai PNG, recollees sans rien recompresser
 raw=open('site/'+F+'_original.png','rb').read();pos=8;idat=[];avant=b''
 while pos<len(raw):
@@ -19,7 +19,7 @@ while pos<len(raw):
     if t==b'IDAT':idat.append(d)
     elif t!=b'IEND':avant+=raw[pos:pos+12+n]
     pos+=12+n
-px=bytearray(zlib.decompress(b''.join(idat)));ln=W*3+1;assert len(px)==ln*H;N=4;import numpy as np
+px=bytearray(zlib.decompress(b''.join(idat)));ln=W*3+1;assert len(px)==ln*H;N=max(4,-(-len(raw)*11//10//26000000));import numpy as np
 ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));sig=b'\x89PNG\r\n\x1a\n';A=np.asarray(im)
 lim=[round(H*k/N) for k in range(N+1)]
 for y in lim[1:-1]:   # la 1re ligne d'une bande ne doit pas dependre de la precedente : filtre "Sub"
@@ -43,7 +43,15 @@ for x in f[1:3]:shutil.copy('site/'+x[2],D+'/fichiers')
 import io
 out=b''.join(base64.b64decode(x) if isinstance(x,str) else open(D+'/'+x[0],'rb').read()[x[1]:x[1]+x[2]] for x in rec)
 print('PNG recolle identique :',np.array_equal(np.asarray(Image.open(io.BytesIO(out)).convert('RGB')),A),len(out)/1e6);open('/tmp/recolle.png','wb').write(out);del out
-h=re.sub(r',T=1024,',f',T={T},',h);h=re.sub(r'LV=\[\[.*?\]\]','LV='+json.dumps(lv),h);h=re.sub(r'FICHIERS=\[\[.*?\]\]',lambda m:'FICHIERS='+json.dumps(f,ensure_ascii=False),h).replace('.jpg?${VER}','.jpg').replace("'3d.jpg?'+VER","'3d.jpg'").replace("'relief.png?'+VER","'relief.png'")
+h=re.sub(r',T=1024,',f',T={T},',h);h=re.sub(r'LV=\[\[.*?\]\]','LV='+json.dumps(lv),h);h=re.sub(r'FICHIERS=\[\[.*?\]\],P=',lambda m:'FICHIERS='+json.dumps(f,ensure_ascii=False)+',P=',h).replace('.jpg?${VER}','.jpg').replace("'3d.jpg?'+VER","'3d.jpg'").replace("'relief.png?'+VER","'relief.png'").replace("'3d-hd.jpg?'+VER","'3d-hd.jpg'")
 open(D+'/index.html','w',encoding='utf8').write(h)
-for a in('3d.jpg','relief.png'):shutil.copy('site/'+a,D)
+for a in('3d.jpg','3d-hd.jpg','relief.png'):shutil.copy('site/'+a,D)
 shutil.copytree('site/lib',D+'/lib')
+# site GitHub : pas de fichier au-dela de 100 Mo, on y sert alors les memes bandes
+import glob
+for x in glob.glob('site/fichiers/bande-*'):os.remove(x)
+if os.path.getsize('site/'+F+'_original.png')>95e6:
+    g=open('site/index.html',encoding='utf8').read();fs=json.loads(re.search(r'FICHIERS=(\[\[.*?\]\]),P=',g)[1]);fs[0]=f[0]
+    g=re.sub(r'FICHIERS=\[\[.*?\]\],P=',lambda m:'FICHIERS='+json.dumps(fs,ensure_ascii=False)+',P=',g);open('site/index.html','w',encoding='utf8').write(g)
+    for x in glob.glob(D+'/fichiers/bande-*'):shutil.copy(x,'site/fichiers')
+    print('site : PNG servi en bandes')
