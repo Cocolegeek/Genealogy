@@ -42,13 +42,16 @@ import io,hashlib,img2pdf
 from PIL import ImageCms
 p=ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes();F='site/fichiers/Arbre_genealogique_BLOT';os.makedirs('site/fichiers',exist_ok=True)
 im.save(F+'_HD.jpg',quality=95,subsampling=0,dpi=(300,300),icc_profile=p)
-im.resize((3840,round(3840*H/W)),Image.LANCZOS).save(F+'_4K.jpg',quality=95,subsampling=0,dpi=(300,300),icc_profile=p)
+from PIL import ImageFilter
+k4=im.resize((3840,round(3840*H/W)),Image.LANCZOS).filter(ImageFilter.UnsharpMask(.7,45,2));import oxipng
+k4.save(F+'_4K.jpg',quality=95,subsampling=0,dpi=(300,300),icc_profile=p)
+k4.save(F+'_Ultra_4K.png',compress_level=1,dpi=(300,300),icc_profile=p);oxipng.optimize(F+'_Ultra_4K.png',level=3)
 if '--sans-png' not in sys.argv:
     import oxipng;im.save(F+'_original.png',compress_level=1,dpi=(300,300),icc_profile=p);oxipng.optimize(F+'_original.png',level=2)
 open(F+'_impression.pdf','wb').write(img2pdf.convert(F+'_HD.jpg',layout_fun=img2pdf.get_layout_fun((img2pdf.mm_to_pt(594),img2pdf.mm_to_pt(420)),fit=img2pdf.FitMode.into),title='Arbre généalogique de Jacques Blot'))
-mo=lambda f:f"{os.path.getsize(f)/1e6:.0f} Mo";ver=hashlib.md5(open('final.png','rb').read()).hexdigest()[:8]
+mo=lambda f:f"{os.path.getsize(f)/1e6:.0f} Mo";ver=hashlib.md5(open('final.png','rb').read()).hexdigest()[:8]
 f=lambda n,t,x:[n,t+', '+mo(F+x),'fichiers/Arbre_genealogique_BLOT'+x]
-FI=[f('Qualité maximale','PNG sans perte','_original.png'),f('Haute définition','JPG','_HD.jpg'),f('À imprimer','PDF, format A2','_impression.pdf'),f('Léger, à partager','JPG 4K','_4K.jpg')]
+FI=[f('Qualité maximale',f'PNG sans perte, {W} × {H}','_original.png'),f('Ultra 4K',f'PNG sans perte, {k4.width} × {k4.height}','_Ultra_4K.png'),f('Haute définition',f'JPG, {W} × {H}','_HD.jpg'),f('À imprimer','PDF, format A2','_impression.pdf')]
 h=open('page.html',encoding='utf8').read().replace('/*DATA*/',f'const VER="{ver}",W={W},H={H},T={T},LV={json.dumps(lv)},FICHIERS={json.dumps(FI,ensure_ascii=False)},P={json.dumps(P,ensure_ascii=False)};')
 open('site/index.html','w',encoding='utf8').write(h);open('site/.nojekyll','w').close()
 print(n,'tuiles',round(sum(os.path.getsize(f'{D}/{f}') for f in os.listdir(D))/1e6,1),'Mo',len(P),'personnes',lv,FI)

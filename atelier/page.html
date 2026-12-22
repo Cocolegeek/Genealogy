@@ -67,8 +67,12 @@ pan.forEach(([b,p])=>$(b).onclick=()=>{const o=$(p).hidden;ferme();if(o){$(p).hi
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.carte,#bcher,#bdl'))ferme()},true);
 addEventListener('keydown',e=>{if(e.key==='Escape')ferme()});
 /* telechargements */
-$('dl').append(...FICHIERS.map(([n,t,f])=>{const a=document.createElement('a'),s=document.createElement('small');a.textContent=n;s.textContent=t;a.append(s);a.href=f;a.download=f.split('/').pop();a.onclick=async e=>{if(!window.claude?.use)return setTimeout(ferme,200);e.preventDefault();if(a.dataset.va)return;a.dataset.va=1;
-  try{s.textContent='Préparation…';const k=await claude.use('downloads');if(!k)throw 0;const r=await fetch(f);if(!r.ok)throw 0;await k.save({filename:a.download,data:await r.blob()});s.textContent=t;ferme()}
+const de64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+/* recette : [texte base64 | [fichier, debut, longueur]...], morceaux recolles octet pour octet */
+const compose=async(rec,dit)=>{const vus=new Map,n=new Set(rec.filter(Array.isArray).map(x=>x[0])).size,out=[];for(const x of rec){if(!Array.isArray(x)){out.push(de64(x));continue}
+  if(!vus.has(x[0])){dit(`Préparation… ${Math.round(100*vus.size/n)} %`);const r=await fetch(x[0]);if(!r.ok)throw Error(x[0]);vus.set(x[0],await r.blob())}out.push(vus.get(x[0]).slice(x[1],x[1]+x[2]))}return new Blob(out)};
+$('dl').append(...FICHIERS.map(([n,t,f,rec])=>{const a=document.createElement('a'),s=document.createElement('small');a.textContent=n;s.textContent=t;a.append(s);a.href=f;a.download=f.split('/').pop();a.onclick=async e=>{if(!window.claude?.use)return setTimeout(ferme,200);e.preventDefault();if(a.dataset.va)return;a.dataset.va=1;
+  try{s.textContent='Préparation…';const k=await claude.use('downloads');if(!k)throw 0;let b;if(rec)b=await compose(rec,x=>s.textContent=x);else{const r=await fetch(f);if(!r.ok)throw 0;b=await r.blob()}s.textContent='À confirmer…';await k.save({filename:a.download,data:b});s.textContent=t;ferme()}
   catch(x){console.warn(x);s.textContent='Téléchargement non effectué. Réessayer ?'}delete a.dataset.va};return a}));
 if(window.claude?.use)claude.use('downloads').then(k=>{if(!k)$('bdl').hidden=true}).catch(()=>{$('bdl').hidden=true});
 /* recherche */
