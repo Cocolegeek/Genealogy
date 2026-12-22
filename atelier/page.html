@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Arbre généalogique de Jacques Blot</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Arbre généalogique familial peint et écrit à la main, à parcourir en zoom profond.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 4h24v17c0 5-9 4-12 8-3-4-12-3-12-8z' fill='%23f4ead6' stroke='%23b5653a' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Titre;src:url(lib/titre.woff2) format("woff2");font-style:italic;font-display:swap}
+:root{color-scheme:dark;--fond:#17191d;--plein:#25282e;--ink:#f4ead6;--mut:#b9b3a6;--rose:#e58fb8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fond);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+header{display:flex;align-items:center;gap:20px;height:60px;padding:0 16px;position:relative;z-index:5}
+h1{margin:0;flex:1;font:italic 400 clamp(20px,2.3vw,28px)/1.1 Titre,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;position:relative}
+#v,#d{position:absolute;inset:0;width:100%;height:100%}
+#d{touch-action:none;cursor:grab;background:radial-gradient(circle at 50% 42%,#3a3e46,#17191d 72%)}#d:active{cursor:grabbing}
+#msg{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:var(--mut);pointer-events:none;z-index:2}
+.rond{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+.rond:hover,.rond[aria-expanded=true]{background:#ffffff1c}
+.rond[aria-pressed=true]{background:var(--ink);color:var(--fond)}
+.rond svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:30px;background:#25282ee8;box-shadow:0 6px 24px #0007;z-index:4}
+.carte{position:absolute;background:var(--plein);border-radius:12px;box-shadow:0 14px 44px #000a;padding:6px;margin:0;list-style:none;z-index:6;overflow:auto}
+.carte button,.carte a{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:none;text-align:left;color:inherit;text-decoration:none}
+.carte button:hover,.carte button:focus,.carte a:hover{background:#ffffff17}
+.carte small{display:block;color:var(--mut);font-size:14px}
+.carte p{margin:12px}
+#dl{left:50%;transform:translateX(-50%);bottom:84px;width:min(330px,calc(100vw - 32px))}
+#cher{right:12px;top:8px;width:min(360px,calc(100vw - 24px));max-height:min(70dvh,520px);display:flex;flex-direction:column;overflow:hidden}
+#cher input{height:44px;border:0;border-radius:8px;background:#ffffff14;padding:0 14px;width:100%;flex:none}
+#res{margin:6px 0 0;padding:0;list-style:none;overflow:auto}
+.ici{outline:4px solid var(--rose);outline-offset:3px;border-radius:3px;pointer-events:none}
+</style></head><body>
+<header><h1>Arbre généalogique de Jacques Blot</h1>
+<button class="rond" id="bcher" aria-label="Chercher un nom" title="Chercher un nom" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button></header>
+<main><p id="msg">Chargement de l'arbre…</p>
+<div id="v" role="application" aria-label="Arbre généalogique, image zoomable"></div>
+<canvas id="d" hidden aria-label="Vue en relief de l'arbre, à faire tourner"></canvas>
+<div class="carte" id="cher" hidden><input id="q" type="search" placeholder="Un nom ou un prénom" aria-label="Chercher un nom dans l'arbre" autocomplete="off"><ul id="res"></ul></div>
+<div class="carte" id="dl" hidden></div>
+<nav aria-label="Commandes">
+<button class="rond" id="moins" aria-label="Dézoomer" title="Dézoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button class="rond" id="plus" aria-label="Zoomer" title="Zoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button class="rond" id="tout" aria-label="Vue entière" title="Vue entière"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<button class="rond" id="b3" aria-label="Vue en relief" title="Vue en relief" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
+<button class="rond" id="bdl" aria-label="Télécharger" title="Télécharger" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+</nav></main>
+<script src="lib/openseadragon.min.js"></script>
+<script>{
+/*DATA*/
+const $=i=>document.getElementById(i),msg=$('msg'),calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const v=OpenSeadragon({id:'v',showNavigationControl:false,showNavigator:false,
+  tileSources:{width:W,height:H,tileSize:T,tileOverlap:0,minLevel:0,maxLevel:LV.length-1,getLevelScale:l=>LV[l][0]/W,getTileUrl:(l,x,y)=>`t/${l}-${x}-${y}.jpg?${VER}`},
+  viewportMargins:{top:4,bottom:78,left:0,right:0},maxZoomPixelRatio:2.5,minZoomImageRatio:.9,visibilityRatio:.6,imageLoaderLimit:6,maxImageCacheCount:160,animationTime:calme?0:.7,springStiffness:9,gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true}});
+v.addOnceHandler('tile-drawn',()=>msg.hidden=true);
+v.addHandler('tile-load-failed',()=>{if(!msg.hidden)msg.textContent="L'image n'a pas pu se charger. Rechargez la page."});
+/* panneaux */
+const pan=[['bcher','cher'],['bdl','dl']],ferme=()=>pan.forEach(([b,p])=>{$(p).hidden=true;$(b).setAttribute('aria-expanded',false)});
+pan.forEach(([b,p])=>$(b).onclick=()=>{const o=$(p).hidden;ferme();if(o){$(p).hidden=false;$(b).setAttribute('aria-expanded',true);if(p==='cher'){$('q').value='';liste();$('q').focus()}}});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.carte,#bcher,#bdl'))ferme()},true);
+addEventListener('keydown',e=>{if(e.key==='Escape')ferme()});
+/* telechargements */
+$('dl').append(...FICHIERS.map(([n,t,f])=>{const a=document.createElement('a'),s=document.createElement('small');a.textContent=n;s.textContent=t;a.append(s);a.href=f;a.download=f.split('/').pop();a.onclick=()=>setTimeout(ferme,200);return a}));
+/* recherche */
+const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=$('q'),res=$('res');
+const L=P.map(p=>({p,k:plat(p[0]+' '+p[1])})).sort((a,b)=>a.k.localeCompare(b.k));
+const va=p=>{if(trois)bascule();const m=.55,[x,y,w,h]=p.slice(4);v.viewport.fitBoundsWithConstraints(v.viewport.imageToViewportRectangle(x-w*m,y-h*m,w*(1+2*m),h*(1+2*m)));
+  v.clearOverlays();const e=document.createElement('div');e.className='ici';v.addOverlay({element:e,location:v.viewport.imageToViewportRectangle(x,y,w,h)});ferme()};
+function liste(){const t=plat(q.value).trim().split(/\s+/),f=L.filter(o=>t.every(w=>o.k.includes(w)));res.replaceChildren(...f.map(({p})=>{const li=document.createElement('li'),b=document.createElement('button'),s=document.createElement('small');
+  b.textContent=p[0]+' '+p[1];s.textContent=[p[2],p[3]&&'† '+p[3]].filter(Boolean).join('   ')||'Dates non renseignées';b.append(s);b.onclick=()=>va(p);li.append(b);return li}));
+  if(!f.length){const n=document.createElement('p');n.textContent='Aucun nom ne correspond.';res.append(n)}res.scrollTop=0}
+q.oninput=liste;q.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();const b=res.querySelector('button');if(b)e.key==='Enter'?b.click():b.focus()}};
+res.onkeydown=e=>{const b=[...res.querySelectorAll('button')],i=b.indexOf(document.activeElement),s={ArrowDown:1,ArrowUp:-1}[e.key];if(s){e.preventDefault();(b[i+s]||q).focus()}};
+/* vue en relief : la peinture decoupee en fines tranches empilees, sans rien redessiner */
+let trois=false,R=null;const d=$('d');
+const VS=`#version 300 es
+in vec2 a;uniform mat4 m;uniform float n,ep,as;out vec2 u;out float z;void main(){z=float(gl_InstanceID)/n;u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=m*vec4(a.x*as,a.y,(z-.3)*ep,1.);}`;
+const FS=`#version 300 es
+precision highp float;in vec2 u;in float z;uniform sampler2D c,h;uniform vec2 lu;uniform float n;out vec4 o;
+void main(){float r=texture(h,u).r;float w=max(fwidth(r),.004);float al=z<=0.?1.:smoothstep(z-w,z+w*.2,r);if(al<.05)discard;
+float s=0.;for(int i=1;i<=6;i++){float t=float(i)/6.;s+=clamp((textureLod(h,u+lu*t,1.+t*2.).r-z-t*.16)*3.,0.,1.);}
+vec3 k=texture(c,u).rgb;float cote=smoothstep(.012,.05,r-z-1./n);k*=mix(1.,.62,cote);k*=1.-.5*s/6.;o=vec4(k,al);}`;
+const charge=s=>new Promise((ok,ko)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=ko;i.src=s});
+async function init3(){const g=d.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:false});if(!g)throw 0;
+  const [ic,ih]=await Promise.all([charge('3d.jpg?'+VER),charge('relief.png?'+VER)]),p=g.createProgram();
+  for(const [t,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,FS]]){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(o));g.attachShader(p,o)}
+  g.linkProgram(p);g.useProgram(p);const U=n=>g.getUniformLocation(p,n),mx=g.getParameter(g.MAX_TEXTURE_SIZE);
+  const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);const l=g.getAttribLocation(p,'a');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const an=g.getExtension('EXT_texture_filter_anisotropic');
+  [[ic,0,'c'],[ih,1,'h']].forEach(([i,n,u])=>{g.activeTexture(g.TEXTURE0+n);g.bindTexture(g.TEXTURE_2D,g.createTexture());let s=i;if(i.width>mx){s=document.createElement('canvas');s.width=mx;s.height=Math.round(i.height*mx/i.width);s.getContext('2d').drawImage(i,0,0,s.width,s.height)}
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,s);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);if(an)g.texParameterf(g.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8);g.uniform1i(U(u),n)});
+  const N=innerWidth<700?26:40,as=W/H;g.uniform1f(U('n'),N);g.uniform1f(U('ep'),.062);g.uniform1f(U('as'),as);g.uniform2f(U('lu'),-.006,-.009);
+  g.enable(g.DEPTH_TEST);g.enable(g.SAMPLE_ALPHA_TO_COVERAGE);
+  const S={rx:.2,ry:-.42,z:1,px:0,py:0,tx:.2,ty:-.42,tz:1,tpx:0,tpy:0},um=U('m');let af=0;
+  const mul=(a,b)=>{const r=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)r[j*4+i]+=a[k*4+i]*b[j*4+k];return r};
+  const dessine=()=>{af=0;if(!trois)return;const e=calme?1:.16;let bouge=0;for(const [a,b] of [['rx','tx'],['ry','ty'],['z','tz'],['px','tpx'],['py','tpy']]){const q=S[b]-S[a];S[a]+=q*e;bouge+=Math.abs(q)}
+    const r=Math.min(devicePixelRatio||1,2),w=Math.round(d.clientWidth*r),h=Math.round(d.clientHeight*r);if(d.width!==w||d.height!==h){d.width=w;d.height=h}
+    const f=1/Math.tan(.35),ar=w/h,di=Math.max(1.22*f/2.0*2,1.16*as*f/ar)/1/S.z+.1,nr=.05,fa=30;
+    const P=new Float32Array([f/ar,0,0,0,0,f,0,0,0,0,(fa+nr)/(nr-fa),-1,0,0,2*fa*nr/(nr-fa),0]),Tm=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,S.px,S.py+.04/S.z,-di,1]);
+    const cx=Math.cos(S.rx),sx=Math.sin(S.rx),cy=Math.cos(S.ry),sy=Math.sin(S.ry),X=new Float32Array([1,0,0,0,0,cx,sx,0,0,-sx,cx,0,0,0,0,1]),Y=new Float32Array([cy,0,-sy,0,0,1,0,0,sy,0,cy,0,0,0,0,1]);
+    g.viewport(0,0,w,h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniformMatrix4fv(um,false,mul(P,mul(Tm,mul(X,Y))));g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,N);if(bouge>.0004)va3()};
+  const va3=()=>{if(!af)af=requestAnimationFrame(dessine)},bor=(x,a,b)=>Math.min(b,Math.max(a,x)),lim=()=>{const k=as*Math.max(0,1-.5/S.tz);S.tpx=bor(S.tpx,-k,k);S.tpy=bor(S.tpy,-1,1);if(S.tz<=1.01)S.tpx=S.tpy=0};
+  const zoom=k=>{S.tz=bor(S.tz*k,.7,9);lim();va3()},pt=new Map;let ec=0,mi=null;
+  d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);ec=0;mi=null};
+  d.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const x=e.clientX,y=e.clientY;
+    if(pt.size===1){if(e.shiftKey||e.buttons===2){S.tpx+=(x-o[0])*.0028/S.tz;S.tpy-=(y-o[1])*.0028/S.tz;lim()}else{S.ty=bor(S.ty+(x-o[0])*.006,-1.15,1.15);S.tx=bor(S.tx+(y-o[1])*.006,-1,1)}}
+    pt.set(e.pointerId,[x,y]);if(pt.size===2){const [a,b]=[...pt.values()],l=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(ec){S.tz=bor(S.tz*l/ec,.7,9);S.tpx+=(m[0]-mi[0])*.0032/S.tz;S.tpy-=(m[1]-mi[1])*.0032/S.tz;lim()}ec=l;mi=m}va3()};
+  d.onpointerup=d.onpointercancel=e=>{pt.delete(e.pointerId);ec=0};d.oncontextmenu=e=>e.preventDefault();
+  d.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015))},{passive:false});
+  new ResizeObserver(va3).observe(d);
+  return{va3,zoom,face(){S.tx=S.ty=S.tpx=S.tpy=0;S.tz=1;va3()},entree(){if(!calme){S.rx=S.ry=0;S.z=.92}S.tx=.2;S.ty=-.42;S.tz=1;S.tpx=S.tpy=0;va3()}}}
+async function bascule(){trois=!trois;$('b3').setAttribute('aria-pressed',trois);d.hidden=!trois;$('v').style.visibility=trois?'hidden':'';msg.hidden=true;if(!trois)return;
+  if(!R){msg.textContent='Préparation du relief…';msg.hidden=false;try{R=await init3();msg.hidden=true}catch(e){console.error(e);trois=false;$('b3').setAttribute('aria-pressed',false);d.hidden=true;$('v').style.visibility='';msg.hidden=true;$('b3').disabled=true;$('b3').title="Cet appareil ne permet pas la vue en relief";$('b3').style.opacity=.4;return}}
+  R.entree()}
+$('b3').onclick=bascule;
+$('plus').onclick=()=>trois?R?.zoom(1.5):v.viewport.zoomBy(1.7).applyConstraints();
+$('moins').onclick=()=>trois?R?.zoom(1/1.5):v.viewport.zoomBy(1/1.7).applyConstraints();
+$('tout').onclick=()=>{if(trois)return R?.face();v.clearOverlays();v.viewport.goHome()};
+}</script></body></html>

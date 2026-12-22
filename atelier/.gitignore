@@ -1,0 +1,10 @@
+photos/
+t/
+*.png
+!ref/*.png
+*.jpg
+site/t/
+site/fichiers/
+site/index.html
+site/.nojekyll
+__pycache__/
