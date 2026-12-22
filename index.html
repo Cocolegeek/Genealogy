@@ -53,7 +53,7 @@ nav button:focus-visible{outline-color:#fff;outline-offset:-4px}
 #fiche h2{margin:0 44px 0 0;font-weight:400;font-size:27px;line-height:1.12;text-wrap:balance}#fiche p{margin:5px 0 0}
 #fx{position:absolute;right:0;top:0;width:54px;height:54px;display:grid;place-items:center}#fx svg{width:20px;height:20px}
 #liens{display:flex;gap:26px;margin:4px 0 8px;color:var(--roi)}#liens:empty{height:10px}#liens button{min-height:48px;text-align:left}
-@media(hover:hover){nav button:hover{background:var(--nuit)}.lig:hover{background:var(--roi);color:#fff;outline:0}.lig:hover span{opacity:1}#dl .lig:hover i{background:#fff}#fx:hover{color:var(--roi)}#liens button:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}}
+@media(hover:hover){nav button:not([aria-pressed=true],[aria-expanded=true]):hover{background:var(--nuit)}.lig:hover{background:var(--roi);color:#fff;outline:0}.lig:hover span{opacity:1}#dl .lig:hover i{background:#fff}#fx:hover{color:var(--roi)}#liens button:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}}
 @media(max-width:400px){nav button{width:50px}}
 @media(max-height:480px) and (min-width:560px){
  nav{left:auto;right:0;bottom:0;top:0;flex-direction:column;justify-content:center;transform:translateX(110%)}.pret nav{transform:none}nav button{width:calc(54px + env(safe-area-inset-right,0px));flex:0 1 52px;padding-right:env(safe-area-inset-right,0px)}
