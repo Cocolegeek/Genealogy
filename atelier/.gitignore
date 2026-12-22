@@ -8,3 +8,4 @@ site/fichiers/
 site/index.html
 site/.nojekyll
 __pycache__/
+prive/
