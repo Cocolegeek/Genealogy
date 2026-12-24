@@ -10,3 +10,5 @@ site/.nojekyll
 __pycache__/
 prive/
 !ref/*.jpg
+suzy/pub/
+suzy/*.json
